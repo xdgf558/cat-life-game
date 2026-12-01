@@ -113,6 +113,25 @@ describe('本地存档', () => {
   });
 });
 
+describe('读档试跑', () => {
+  it('试跑出错的存档：备份原始内容后开新档，下次启动正常', () => {
+    const storage = new MemoryStorage();
+    const raw = serialize(freshState());
+    storage.set(SAVE_KEY, raw);
+    const boom = () => { throw new Error('boom'); };
+    expect(loadLocal(storage, T0, boom)).toMatchObject({ kind: 'ready', isNew: true });
+    expect(storage.get(CORRUPT_BACKUP_KEY)).toBe(raw);
+  });
+
+  it('试跑在副本上进行，不改动读出来的状态', () => {
+    const storage = new MemoryStorage();
+    storage.set(SAVE_KEY, serialize(freshState()));
+    const r = loadLocal(storage, T0, (s) => { s.coins = 999; });
+    expect(r).toMatchObject({ kind: 'ready', isNew: false });
+    if (r.kind === 'ready') expect(r.state.coins).toBe(0);
+  });
+});
+
 describe('多个标签页共用一份存档', () => {
   it('别的页面存过更新的进度后，旧页面不再写档，提示条点了刷新页面', () => {
     const storage = new MemoryStorage();
@@ -137,6 +156,11 @@ describe('多个标签页共用一份存档', () => {
     expect(saverB.staleTab).toBe(true);
     expect(saverB.saveFailed).toBe(true);
     expect(statusesB).toEqual([true]);
+
+    gameB.tapGenerator('cloth'); // 冲突后照常操作工作台：不写、也不刷新页面
+    gameB.tapGenerator('cloth');
+    expect(reloads).toBe(0);
+    expect(storage.get(SAVE_KEY)).toBe(newer);
 
     expect(saverB.save()).toBe(false); // 点提示条：刷新，不写
     expect(reloads).toBe(1);

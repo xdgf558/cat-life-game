@@ -8,7 +8,7 @@ import { emptyOutingSave, isTreasureId, NEIGHBOR_NOTES, type OutingArrival, type
 import { createCatState, createInitialState, rollDay, SAVE_VERSION, type CatState, type GameState } from './state';
 import { storiesSeenFor, storyBackpayFor, weekKeyOf } from './stories';
 import { dayKeyOf } from './day';
-import { deepMerge, isRecord } from './util';
+import { isRecord } from './util';
 
 type Raw = Record<string, unknown>;
 
@@ -236,7 +236,11 @@ function cleanCats(state: GameState, now: number): void {
   for (const c of CATS) {
     if (c.id === PRIMARY_CAT) continue;
     const v = raw[c.id];
-    if (isRecord(v)) cats[c.id] = { ...deepMerge(createCatState(c.id, now), v), id: c.id };
+    if (isRecord(v)) cats[c.id] = { ...mergeShape(createCatState(c.id, now), v), id: c.id };
+  }
+  for (const cat of Object.values(cats)) {
+    cat.level = Math.max(1, Math.floor(cat.level));
+    cat.xp = Math.max(0, cat.xp);
   }
   state.cats = cats as GameState['cats'];
 }
@@ -269,6 +273,33 @@ function validWeek(d: unknown): d is number {
 
 function dayStart(key: number): number {
   return new Date(Math.floor(key / 10000), (Math.floor(key / 100) % 100) - 1, key % 100).getTime();
+}
+
+/**
+ * 工作台、订单、玩具、食物、今日心愿：逐个元素检查，不认识的物品和字段不对的记录去掉；
+ * 棋盘格数不对时按当前尺寸补齐，多出来的物品放进待领取栏，不丢
+ */
+function cleanBoardAndHome(state: GameState): void {
+  const { cols, rows } = balance().board;
+  const size = cols * rows;
+  const cells = state.board.cells.map((c) => (validItem(c) ? c : null));
+  const pending = state.board.pending.filter(validItem);
+  pending.push(...cells.slice(size).filter((c): c is ItemId => c !== null));
+  state.board.cells = [...cells.slice(0, size), ...Array<ItemId | null>(Math.max(0, size - cells.length)).fill(null)];
+  state.board.pending = pending;
+
+  state.orders.active = state.orders.active.filter((o) => isRecord(o) && typeof o.id === 'string'
+    && CUSTOMERS.some((c) => c.id === o.customer)
+    && Array.isArray(o.items) && o.items.length > 0 && o.items.every(validItem)
+    && typeof o.wage === 'number' && Number.isFinite(o.wage) && o.wage > 0);
+
+  const home = state.home;
+  home.food = home.food.filter(validItem);
+  home.toys = home.toys.filter((t) => isRecord(t) && validItem(t.item) && typeof t.usesLeft === 'number' && Number.isFinite(t.usesLeft) && t.usesLeft > 0);
+  const w = home.wish as unknown;
+  const g = isRecord(w) ? w.goal : null;
+  const okGoal = isRecord(g) && (g.kind === 'pet' || ((g.kind === 'play' || g.kind === 'feed') && validItem(g.item)));
+  if (!(isRecord(w) && okGoal && typeof w.dayKey === 'number' && Number.isInteger(w.dayKey) && typeof w.completed === 'boolean')) home.wish = null;
 }
 
 /** 门口的雪球：入住了、没到 7 级前是 null；字段不对的去掉或改成合理值 */
@@ -346,6 +377,25 @@ function cleanFestival(state: GameState): void {
   };
 }
 
+/**
+ * 用默认值补齐存档，同时按默认值的类型过滤：存档里类型不对的字段（该是对象却是数字、
+ * 该是数组却是字符串、该是数字却是 null 或无穷大）丢掉，用默认值。
+ * 默认值是 null 的字段（可选对象）不知道该是什么类型，原样保留，交给后面的 clean* 检查。
+ */
+function mergeShape<T>(base: T, over: unknown): T {
+  if (over === undefined || base === null) return (over === undefined ? base : over) as T;
+  if (Array.isArray(base)) return (Array.isArray(over) ? over : base) as T;
+  if (isRecord(base)) {
+    if (!isRecord(over)) return base;
+    const out: Record<string, unknown> = { ...base };
+    for (const [k, v] of Object.entries(over)) out[k] = k in base ? mergeShape(base[k], v) : v;
+    return out as T;
+  }
+  if (typeof over !== typeof base) return base;
+  if (typeof over === 'number' && !Number.isFinite(over)) return base;
+  return over as T;
+}
+
 export type LoadResult =
   | { kind: 'ok'; state: GameState; migratedFrom: number | null }
   /** 没有存档，新玩家 */
@@ -385,8 +435,9 @@ export function loadSave(raw: string | null | undefined, now: number): LoadResul
       cur = step(cur);
     }
 
-    const state = deepMerge(createInitialState(now), cur) as GameState;
+    const state = mergeShape(createInitialState(now), cur) as GameState;
     cleanCats(state, now);
+    cleanBoardAndHome(state);
     dropUnknownFurniture(state);
     cleanSkins(state);
     cleanPhotoDates(state);

@@ -148,6 +148,32 @@ class WebShare extends MockShare {
   }
 }
 
+const SAVE_LOCK = 'catDiary:save';
+let saveLock: Promise<void> | null = null;
+
+/** 用 Web Locks 保证同一时间只有一个页面写存档；锁一直持有到页面关闭。不支持的浏览器直接放行 */
+function acquireSaveLock(onWaiting: () => void): Promise<void> {
+  if (saveLock) return saveLock;
+  const locks = (navigator as Navigator & { locks?: LockManager }).locks;
+  if (!locks) return (saveLock = Promise.resolve());
+  const hold = () => new Promise<void>(() => {});
+  saveLock = new Promise<void>((resolve, reject) => {
+    locks.request(SAVE_LOCK, { ifAvailable: true }, (lock) => {
+      if (lock) {
+        resolve();
+        return hold();
+      }
+      onWaiting();
+      locks.request(SAVE_LOCK, () => {
+        resolve();
+        return hold();
+      }).catch(reject);
+      return undefined;
+    }).catch(reject);
+  });
+  return saveLock;
+}
+
 export function createWebPlatform(config: RemoteConfig = {}) {
   const share = new WebShare(new URLSearchParams(window.location.search).get('share') === '1');
   const storage = new LocalStorage();
@@ -177,5 +203,5 @@ export function createWebPlatform(config: RemoteConfig = {}) {
   const visibility = () => audio.setPaused('hidden', document.hidden);
   document.addEventListener('visibilitychange', visibility);
   visibility();
-  return { ...createMockPlatform(config), storage, audio, share, reload: () => window.location.reload() };
+  return { ...createMockPlatform(config), storage, audio, share, reload: () => window.location.reload(), acquireSaveLock };
 }

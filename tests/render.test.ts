@@ -2,7 +2,7 @@
  * 用假的画面驱动真实的界面代码：记录每帧画了哪些文字，模拟触摸，检查界面行为。
  */
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import { addXp, balance, xueqiuHangout, FURNITURE, nightSale, ROOM_SKINS, salePrice, XUEQIU_BUBBLES, dayKeyOf, NEIGHBOR_NOTES, noteShareTitle, TREASURES, treasureDef, CAT_BUBBLES_HUNGRY, defaultPlacement, itemName, loadSave, placementOf, ROOM_BOUNDS, type FurnitureId, type WishGoal, CAT_BUBBLES_NORMAL, CAT_BUBBLES_SLEEP, configureBalance, createInitialState, DEFAULT_AD_CONFIG, Game, PHOTOS, pickCatBubble, resetBalance, seededRng, sequenceRng } from '../src/core';
+import { addXp, balance, xueqiuHangout, FURNITURE, nightSale, ROOM_SKINS, salePrice, XUEQIU_BUBBLES, dayKeyOf, NEIGHBOR_NOTES, noteShareTitle, TREASURES, treasureDef, CAT_BUBBLES_HUNGRY, defaultPlacement, itemName, loadSave, serialize, placementOf, ROOM_BOUNDS, type FurnitureId, type WishGoal, CAT_BUBBLES_NORMAL, CAT_BUBBLES_SLEEP, configureBalance, createInitialState, DEFAULT_AD_CONFIG, Game, PHOTOS, pickCatBubble, resetBalance, seededRng, sequenceRng } from '../src/core';
 import type { IDisplay, ImageLike, TouchPhase, TouchPoint } from '../src/platform/types';
 import { MemoryAnalytics, MemoryStorage, MockAdPlayer, MockAudio, MockShare } from '../src/platform/mock';
 import { storageFlags, UI_FLAGS_KEY } from '../src/app/localFlags';
@@ -9169,4 +9169,52 @@ describe('圣诞节集章（圣诞节活动开发包 PR A）', () => {
     const f = d.frame().join('|');
     expect(f).toContain('圣诞 1');
   });
+});
+
+describe('存档部分损坏', () => {
+  it('任何一个字段换成错误类型：读档后建游戏、补订单、画三个场景都不出错', async () => {
+    const base = freshState();
+    base.diary.photos.push('photo_toy_01', 'photo_toy_02');
+    const g0 = new Game(base, { now: () => T0, rng: seededRng(3), adConfig: () => DEFAULT_AD_CONFIG });
+    g0.start();
+    addXp(base.cats.xiaoju, 5000);
+    base.cats.xueqiu = { ...base.cats.xiaoju, id: 'xueqiu' } as never;
+    base.board.cells[0] = 'cloth_1'; base.board.cells[1] = 'wood_2'; base.board.pending.push('food_1', 'food_2');
+    base.home.food.push('food_1', 'food_2'); base.home.toys.push({ item: 'cloth_3', usesLeft: 2 }, { item: 'cloth_4', usesLeft: 1 });
+    base.home.wish = { dayKey: dayKeyOf(T0), goal: { kind: 'play', item: 'cloth_3' }, completed: false };
+    base.home.furnitureOwned.push('window_cushion'); base.home.layout.push(defaultPlacement('window_cushion'));
+    base.diary.photoDates = { photo_toy_01: dayKeyOf(T0) } as never;
+    const json = JSON.parse(serialize(base));
+    const paths: (string | number)[][] = [];
+    const walk = (v: unknown, p: (string | number)[]) => {
+      if (p.length) paths.push(p);
+      if (Array.isArray(v)) v.slice(0, 2).forEach((x, i) => walk(x, [...p, i]));
+      else if (v && typeof v === 'object') for (const k of Object.keys(v)) walk((v as never)[k], [...p, k]);
+    };
+    walk(json, []);
+    const bad: unknown[] = ['x', 5, -1, null, [], {}, true, ['x', 5, null, {}], 1e309];
+    const fails: string[] = [];
+    for (const p of paths) {
+      if (p[0] === 'version') continue;
+      for (const b of bad) {
+        const d0 = JSON.parse(JSON.stringify(json));
+        let o = d0; for (const k of p.slice(0, -1)) o = o[k];
+        o[p[p.length - 1]!] = b;
+        const r = loadSave(JSON.stringify(d0), T0);
+        if (r.kind !== 'ok') continue;
+        try {
+          const game = new Game(r.state, { now: () => T0, rng: seededRng(1), adConfig: () => DEFAULT_AD_CONFIG });
+          game.start();
+          const d = fakeDisplay();
+          const app = await startRender(game, d.display, { saveFailed: false, save: () => true }, { minSplashMs: 0, audio: new MockAudio() });
+          for (const s of ['home', 'workshop', 'diary'] as const) { app.go(s); d.frame(); }
+          serialize(game.state);
+        } catch (e) {
+          fails.push(`${p.join('.')} = ${JSON.stringify(b)}: ${(e as Error).message.slice(0, 80)}`);
+        }
+      }
+    }
+    expect(paths.length).toBeGreaterThan(100);
+    expect(fails).toEqual([]);
+  }, 600000);
 });

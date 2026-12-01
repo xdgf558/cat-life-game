@@ -160,4 +160,10 @@ export interface Platform {
   share: IShare;
   /** 重新加载整个游戏（浏览器里是刷新页面）。别的标签页存过更新的进度时用 */
   reload?(): void;
+  /**
+   * 拿到「写存档」的独占权后 resolve，之后一直持有到页面关闭。同一个浏览器里只有一个页面能拿到，
+   * 别的页面在等待时调用 onWaiting，等前一个页面关掉后自动拿到。重复调用返回同一个 Promise。
+   * 不提供时（测试、不支持的浏览器）直接写，靠 AutoSaver 写前检查兜底。
+   */
+  acquireSaveLock?(onWaiting: () => void): Promise<void>;
 }

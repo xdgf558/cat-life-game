@@ -16,15 +16,27 @@ export type BootSave =
    */
   | { kind: 'storageError'; error: unknown };
 
-/** 启动时读本地存档。没有存档或存档损坏时开新档 */
-export function loadLocal(storage: IStorage, now: number): BootSave {
+/**
+ * 启动时读本地存档。没有存档或存档损坏时开新档。
+ * probe：拿读出来的存档（副本）试跑一下游戏，抛异常就同样当作损坏处理（备份后开新档），
+ * 免得读档时没查出来的坏数据让每次启动都失败
+ */
+export function loadLocal(storage: IStorage, now: number, probe?: (state: GameState) => void): BootSave {
   let raw: string | null;
   try {
     raw = storage.get(SAVE_KEY);
   } catch (error) {
     return { kind: 'storageError', error };
   }
-  const r = loadSave(raw, now);
+  let r = loadSave(raw, now);
+  if (r.kind === 'ok' && probe) {
+    try {
+      probe(JSON.parse(serialize(r.state)) as GameState);
+    } catch (e) {
+      console.warn('存档试跑失败，按损坏处理', e);
+      r = { kind: 'corrupt' };
+    }
+  }
   switch (r.kind) {
     case 'ok':
       return { kind: 'ready', state: r.state, isNew: false, raw };
@@ -67,7 +79,8 @@ export class AutoSaver {
     this.reload = options.reload;
     this.lastRaw = options.lastRaw !== undefined ? options.lastRaw : readOrNull(storage);
     this.off = game.on((e) => {
-      if (e.type === 'stateChanged') this.save();
+      // 自动存档只写不刷新：发现冲突后静默停写，刷新只由玩家点提示条触发
+      if (e.type === 'stateChanged') this.write();
     });
   }
 
@@ -92,6 +105,11 @@ export class AutoSaver {
       this.reload?.();
       return false;
     }
+    return this.write();
+  }
+
+  private write(): boolean {
+    if (this.stale) return false;
     try {
       if (this.storage.get(SAVE_KEY) !== this.lastRaw) {
         this.stale = true;

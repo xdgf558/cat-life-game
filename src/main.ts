@@ -42,7 +42,14 @@ async function start(
   configureBalance(remote.balance);
   const adConfig = resolveAdConfig(remote);
 
-  const save = loadLocal(platform.storage, now());
+  // 同一个浏览器里只让一个页面读写存档：别的页面开着时在这里等，那边关掉后自动继续
+  await platform.acquireSaveLock?.(() => message.show('游戏已经在别的页面打开了\n关掉那个页面后，这里会自动继续'));
+  message.hide();
+
+  // 读出来的存档先在副本上试跑一下（建 Game、补订单），出错就备份后开新档，不会每次启动都失败
+  const save = loadLocal(platform.storage, now(), (s) => {
+    new Game(s, { now, rng: seededRng(1), adConfig: () => adConfig }).start();
+  });
   if (save.kind === 'tooNew') {
     message.show('存档来自更新版本的游戏，请更新到最新版本');
     return;
@@ -86,7 +93,8 @@ class MessageScreen {
     ctx.fillStyle = '#684a37';
     ctx.font = '16px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(text, width / 2, height / 2);
+    const lines = text.split('\n');
+    lines.forEach((line, i) => ctx.fillText(line, width / 2, height / 2 + (i - (lines.length - 1) / 2) * 24));
   }
 
   hide() {
