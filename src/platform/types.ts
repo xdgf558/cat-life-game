@@ -166,4 +166,9 @@ export interface Platform {
    * 不提供时（测试、不支持的浏览器）直接写，靠 AutoSaver 写前检查兜底。
    */
   acquireSaveLock?(onWaiting: () => void): Promise<void>;
+  /**
+   * 这个页面现在还持有写存档的独占权吗。Web Locks 拿到后一直持有，总是 true；
+   * 退回 localStorage 租约时，租约过期被别的页面接走后返回 false，AutoSaver 据此停写
+   */
+  ownsSave?(): boolean;
 }

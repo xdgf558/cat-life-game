@@ -74,9 +74,10 @@ export class AutoSaver {
     private readonly game: Game,
     private readonly storage: IStorage,
     private readonly onStatus: (failed: boolean) => void = () => {},
-    options: { lastRaw?: string | null; reload?: () => void } = {},
+    options: { lastRaw?: string | null; reload?: () => void; owns?: () => boolean } = {},
   ) {
     this.reload = options.reload;
+    this.owns = options.owns ?? (() => true);
     this.lastRaw = options.lastRaw !== undefined ? options.lastRaw : readOrNull(storage);
     this.off = game.on((e) => {
       // 自动存档只写不刷新：发现冲突后静默停写，刷新只由玩家点提示条触发
@@ -85,6 +86,8 @@ export class AutoSaver {
   }
 
   private readonly reload: (() => void) | undefined;
+  /** 这个页面还持有写存档的独占权吗（见 Platform.ownsSave）。丢了就和发现冲突一样停写 */
+  private readonly owns: () => boolean;
 
   /** 写档失败，或者别的标签页存过更新的进度：界面都显示提示条 */
   get saveFailed(): boolean {
@@ -111,7 +114,7 @@ export class AutoSaver {
   private write(): boolean {
     if (this.stale) return false;
     try {
-      if (this.storage.get(SAVE_KEY) !== this.lastRaw) {
+      if (!this.owns() || this.storage.get(SAVE_KEY) !== this.lastRaw) {
         this.stale = true;
         this.onStatus(true);
         return false;

@@ -9184,6 +9184,10 @@ describe('存档部分损坏', () => {
     base.home.wish = { dayKey: dayKeyOf(T0), goal: { kind: 'play', item: 'cloth_3' }, completed: false };
     base.home.furnitureOwned.push('window_cushion'); base.home.layout.push(defaultPlacement('window_cushion'));
     base.diary.photoDates = { photo_toy_01: dayKeyOf(T0) } as never;
+    base.target = { id: 1, item: 'cloth_3', orderId: null };
+    base.home.wishlist = 'window_cushion';
+    base.ads.lastOfferAt = T0 - 1000;
+    base.cats.xiaoju.lastPetAt = T0 - 1000;
     const json = JSON.parse(serialize(base));
     const paths: (string | number)[][] = [];
     const walk = (v: unknown, p: (string | number)[]) => {

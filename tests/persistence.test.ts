@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AutoSaver, CORRUPT_BACKUP_KEY, loadLocal, SAVE_KEY } from '../src/app/persistence';
-import { DEFAULT_AD_CONFIG, Game, SAVE_VERSION, seededRng, serialize } from '../src/core';
+import { DEFAULT_AD_CONFIG, Game, loadSave, SAVE_VERSION, seededRng, serialize } from '../src/core';
 import { MemoryStorage } from '../src/platform/mock';
 import { T0, freshState } from './helpers';
 
@@ -110,6 +110,69 @@ describe('本地存档', () => {
       const r = loadLocal(storage, T0);
       expect(r.kind).toBe('ready');
     }
+  });
+});
+
+describe('读档时修复损坏的字段', () => {
+  const load = (edit: (raw: Record<string, any>) => void) => {
+    const state = freshState();
+    state.diary.photos.push('photo_toy_01', 'photo_toy_02');
+    state.diary.photoDates = { photo_toy_01: T0 - 2000, photo_toy_02: T0 - 1000 } as never;
+    const raw = JSON.parse(serialize(state));
+    edit(raw);
+    const r = loadSave(JSON.stringify(raw), T0);
+    if (r.kind !== 'ok') throw new Error(r.kind);
+    return r.state;
+  };
+
+  it('照片列表坏了（不是数组）：从拍摄日期找回认识的照片，按日期排序，日期也保留', () => {
+    const s = load((raw) => {
+      raw.diary.photos = 'oops';
+      raw.diary.photoDates.not_a_photo = T0;
+    });
+    expect(s.diary.photos).toEqual(['photo_toy_01', 'photo_toy_02']);
+    expect(Object.keys(s.diary.photoDates).sort()).toEqual(['photo_toy_01', 'photo_toy_02']);
+  });
+
+  it('照片列表被存成对象：取出里面认识的照片', () => {
+    const s = load((raw) => {
+      raw.diary.photos = { a: 'photo_toy_02', b: 7 };
+      raw.diary.photoDates = {};
+    });
+    expect(s.diary.photos).toEqual(['photo_toy_02']);
+  });
+
+  it('照片列表里混了非字符串和重复：去掉，其余保留原顺序', () => {
+    const s = load((raw) => { raw.diary.photos = ['photo_toy_02', 5, null, 'photo_toy_01', 'photo_toy_02']; });
+    expect(s.diary.photos).toEqual(['photo_toy_02', 'photo_toy_01']);
+  });
+
+  it('制作目标、心愿家具、时间字段类型不对时恢复成空', () => {
+    for (const bad of ['x', -5, [], {}, { id: 1, item: 'nope', orderId: null }, { id: 'a', item: 'cloth_1', orderId: null }, { id: 1, item: 'cloth_1', orderId: 3 }]) {
+      const s = load((raw) => {
+        raw.target = bad;
+        raw.home.wishlist = bad;
+        raw.ads.lastOfferAt = bad;
+        raw.cats.xiaoju.lastPetAt = bad;
+      });
+      expect(s.target).toBeNull();
+      expect(s.home.wishlist).toBeNull();
+      expect(s.ads.lastOfferAt).toBeNull();
+      expect(s.cats.xiaoju.lastPetAt).toBeNull();
+    }
+  });
+
+  it('正常的制作目标、心愿家具、时间字段原样保留', () => {
+    const s = load((raw) => {
+      raw.target = { id: 3, item: 'cloth_2', orderId: 'o1' };
+      raw.home.wishlist = 'window_cushion';
+      raw.ads.lastOfferAt = T0 - 10;
+      raw.cats.xiaoju.lastPetAt = T0 - 20;
+    });
+    expect(s.target).toEqual({ id: 3, item: 'cloth_2', orderId: 'o1' });
+    expect(s.home.wishlist).toBe('window_cushion');
+    expect(s.ads.lastOfferAt).toBe(T0 - 10);
+    expect(s.cats.xiaoju.lastPetAt).toBe(T0 - 20);
   });
 });
 

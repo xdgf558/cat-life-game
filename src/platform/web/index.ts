@@ -1,6 +1,7 @@
 import type { RemoteConfig } from '../../core';
 import { GameAudio } from '../audio';
 import { createMockPlatform, MockShare } from '../mock';
+import { SaveLease } from '../saveLease';
 import type { IDisplay, ImageLike, IStorage, ShareCard, TouchPhase, TouchPoint, SaveAlbumResult } from '../types';
 
 /**
@@ -150,12 +151,30 @@ class WebShare extends MockShare {
 
 const SAVE_LOCK = 'catDiary:save';
 let saveLock: Promise<void> | null = null;
+/** 不支持 Web Locks 时退回 localStorage 租约 */
+let saveLease: SaveLease | null = null;
 
-/** 用 Web Locks 保证同一时间只有一个页面写存档；锁一直持有到页面关闭。不支持的浏览器直接放行 */
+/**
+ * 保证同一时间只有一个页面写存档。优先用 Web Locks（锁一直持有到页面关闭）；
+ * 不支持的浏览器用 localStorage 租约，页面关闭时让出
+ */
 function acquireSaveLock(onWaiting: () => void): Promise<void> {
   if (saveLock) return saveLock;
   const locks = (navigator as Navigator & { locks?: LockManager }).locks;
-  if (!locks) return (saveLock = Promise.resolve());
+  if (!locks) {
+    const lease = new SaveLease(new LocalStorage(), {
+      now: () => Date.now(),
+      sleep: (ms) => new Promise((r) => window.setTimeout(r, ms)),
+      every: (ms, fn) => {
+        const t = window.setInterval(fn, ms);
+        return () => window.clearInterval(t);
+      },
+      id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`,
+    });
+    saveLease = lease;
+    window.addEventListener('pagehide', () => lease.release());
+    return (saveLock = lease.acquire(onWaiting));
+  }
   const hold = () => new Promise<void>(() => {});
   saveLock = new Promise<void>((resolve, reject) => {
     locks.request(SAVE_LOCK, { ifAvailable: true }, (lock) => {
@@ -172,6 +191,10 @@ function acquireSaveLock(onWaiting: () => void): Promise<void> {
     }).catch(reject);
   });
   return saveLock;
+}
+
+function ownsSave(): boolean {
+  return saveLease ? saveLease.owns() : true;
 }
 
 export function createWebPlatform(config: RemoteConfig = {}) {
@@ -203,5 +226,5 @@ export function createWebPlatform(config: RemoteConfig = {}) {
   const visibility = () => audio.setPaused('hidden', document.hidden);
   document.addEventListener('visibilitychange', visibility);
   visibility();
-  return { ...createMockPlatform(config), storage, audio, share, reload: () => window.location.reload(), acquireSaveLock };
+  return { ...createMockPlatform(config), storage, audio, share, reload: () => window.location.reload(), acquireSaveLock, ownsSave };
 }

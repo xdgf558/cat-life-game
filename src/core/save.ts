@@ -1,9 +1,10 @@
 import { balance } from './config';
-import { CATS, CUSTOMERS, FURNITURE, PRIMARY_CAT, SECOND_CAT, ROOM_SKINS, type CustomerId, type FurnitureId, type RoomSkinId } from './content';
+import { CATS, CUSTOMERS, FURNITURE, photoDef, PRIMARY_CAT, SECOND_CAT, ROOM_SKINS, type CustomerId, type FurnitureId, type RoomSkinId } from './content';
 import { defaultPlacement } from './layout';
+import { albumPhoto } from './album';
 import type { ItemId } from './items';
 import { recoverPendingOnStartup } from './ledger';
-import { FESTIVAL_IDS, isFestivalOrderId } from './festival';
+import { FESTIVAL_IDS, festivalPhoto, isFestivalOrderId } from './festival';
 import { emptyOutingSave, isTreasureId, NEIGHBOR_NOTES, type OutingArrival, type OutingSave, type OutingSpot } from './outing';
 import { createCatState, createInitialState, rollDay, SAVE_VERSION, type CatState, type GameState } from './state';
 import { storiesSeenFor, storyBackpayFor, weekKeyOf } from './stories';
@@ -210,6 +211,34 @@ function cleanOuting(state: GameState): void {
 }
 
 /** 拍摄日期只留有效的时间戳；不在照片列表里的去掉 */
+/**
+ * 照片列表：只留字符串、去重。列表本身坏了（不是数组）时不直接清空，
+ * 从原来的列表对象和拍摄日期里把认识的照片找回来，按拍摄日期排序
+ */
+function cleanPhotos(state: GameState, rawPhotos: unknown, rawDates: unknown): void {
+  if (Array.isArray(rawPhotos)) {
+    state.diary.photos = [...new Set(rawPhotos.filter((p): p is string => typeof p === 'string'))];
+    return;
+  }
+  const known = (id: unknown): id is string => typeof id === 'string' && !!(photoDef(id) || albumPhoto(id) || festivalPhoto(id));
+  const dates = isRecord(rawDates) ? rawDates : {};
+  const found = [...(isRecord(rawPhotos) ? Object.values(rawPhotos) : []), ...Object.keys(dates)].filter(known);
+  const time = (id: string) => (typeof dates[id] === 'number' ? (dates[id] as number) : 0);
+  state.diary.photos = [...new Set(found)].sort((a, b) => time(a) - time(b));
+}
+
+/** 默认是 null 的单个字段：类型不对就恢复成 null（制作目标、家具心愿单、上次摸猫和上次弹广告的时间） */
+function cleanNullables(state: GameState): void {
+  const t = state.target as unknown;
+  const okTarget = isRecord(t) && typeof t.id === 'number' && Number.isInteger(t.id) && validItem(t.item)
+    && (t.orderId === null || typeof t.orderId === 'string');
+  state.target = okTarget ? { id: t.id as number, item: t.item as ItemId, orderId: t.orderId as string | null } : null;
+  const wl = state.home.wishlist as unknown;
+  state.home.wishlist = FURNITURE.some((f) => f.id === wl) ? (wl as FurnitureId) : null;
+  if (!validTime(state.ads.lastOfferAt)) state.ads.lastOfferAt = null;
+  for (const cat of Object.values(state.cats)) if (cat && !validTime(cat.lastPetAt)) cat.lastPetAt = null;
+}
+
 function cleanPhotoDates(state: GameState): void {
   const raw: unknown = state.diary.photoDates;
   const owned = new Set(state.diary.photos);
@@ -435,8 +464,11 @@ export function loadSave(raw: string | null | undefined, now: number): LoadResul
       cur = step(cur);
     }
 
+    const rawDiary = isRecord(cur.diary) ? cur.diary : {};
     const state = mergeShape(createInitialState(now), cur) as GameState;
     cleanCats(state, now);
+    cleanPhotos(state, rawDiary.photos, rawDiary.photoDates);
+    cleanNullables(state);
     cleanBoardAndHome(state);
     dropUnknownFurniture(state);
     cleanSkins(state);
