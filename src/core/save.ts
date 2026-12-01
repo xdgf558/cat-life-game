@@ -375,25 +375,31 @@ export function loadSave(raw: string | null | undefined, now: number): LoadResul
   if (data.version > SAVE_VERSION) return { kind: 'tooNew', version: data.version };
 
   const from = data.version;
-  let cur: Raw = data;
-  while ((cur.version as number) < SAVE_VERSION) {
-    const step = MIGRATIONS[cur.version as number];
-    if (!step) return { kind: 'corrupt' };
-    cur = step(cur);
-  }
+  // JSON 合法但结构不对（字段类型错了、被手动改过）时，迁移和清理可能抛异常。
+  // 当作损坏处理：调用方会备份原始内容再开新档，不会卡在启动页
+  try {
+    let cur: Raw = data;
+    while ((cur.version as number) < SAVE_VERSION) {
+      const step = MIGRATIONS[cur.version as number];
+      if (!step) return { kind: 'corrupt' };
+      cur = step(cur);
+    }
 
-  const state = deepMerge(createInitialState(now), cur) as GameState;
-  cleanCats(state, now);
-  dropUnknownFurniture(state);
-  cleanSkins(state);
-  cleanPhotoDates(state);
-  cleanOuting(state);
-  cleanStray(state);
-  cleanStoriesAndWeekend(state);
-  cleanFestival(state);
-  recoverPendingOnStartup(state);
-  rollDay(state, now);
-  return { kind: 'ok', state, migratedFrom: from === SAVE_VERSION ? null : from };
+    const state = deepMerge(createInitialState(now), cur) as GameState;
+    cleanCats(state, now);
+    dropUnknownFurniture(state);
+    cleanSkins(state);
+    cleanPhotoDates(state);
+    cleanOuting(state);
+    cleanStray(state);
+    cleanStoriesAndWeekend(state);
+    cleanFestival(state);
+    recoverPendingOnStartup(state);
+    rollDay(state, now);
+    return { kind: 'ok', state, migratedFrom: from === SAVE_VERSION ? null : from };
+  } catch {
+    return { kind: 'corrupt' };
+  }
 }
 
 /**

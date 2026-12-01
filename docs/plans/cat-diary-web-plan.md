@@ -111,7 +111,7 @@
 2. `cat-diary` 的存档校验：
    - 大小不超过 750KB，必须是合法 JSON；
    - `version` 是整数，且不超过服务端已知的最大版本；
-   - 必须有 `cat`、`home`、`diary` 等顶层字段。
+   - 必须有 `cats`、`home`、`diary`、`board` 等顶层对象字段（以 `src/core/state.ts` 的 `GameState` 为准）。
    
    存档迁移由游戏端 `core/save.ts` 负责，服务端不重复实现。
 3. 沿用现有规则：严格校验同源 `Origin`、每分钟 20 次写入限制、按版本号防覆盖、保留 5 份备份。

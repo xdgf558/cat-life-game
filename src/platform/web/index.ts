@@ -63,6 +63,8 @@ export function createWebDisplay(canvas: HTMLCanvasElement): IDisplay {
         canvas.addEventListener(type, (e) => {
           const pe = e as PointerEvent;
           if (phase === 'start') {
+            // 鼠标只认左键：右键、中键不当作点击
+            if (pe.pointerType === 'mouse' && pe.button !== 0) return;
             down.add(pe.pointerId);
             canvas.setPointerCapture(pe.pointerId);
           } else if (!down.has(pe.pointerId)) {
@@ -175,5 +177,5 @@ export function createWebPlatform(config: RemoteConfig = {}) {
   const visibility = () => audio.setPaused('hidden', document.hidden);
   document.addEventListener('visibilitychange', visibility);
   visibility();
-  return { ...createMockPlatform(config), storage, audio, share };
+  return { ...createMockPlatform(config), storage, audio, share, reload: () => window.location.reload() };
 }

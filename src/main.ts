@@ -55,7 +55,7 @@ async function start(
 
   // 家里的随机事件单独一串随机数：小橘在不在家、拍没拍到照片都不会改变工作台掉落
   const game = new Game(save.state, { now, rng: seededRng(now()), homeRng: seededRng((now() ^ 0x5bd1e995) >>> 0), adConfig: () => adConfig });
-  const saver = new AutoSaver(game, platform.storage);
+  const saver = new AutoSaver(game, platform.storage, undefined, { lastRaw: save.raw, reload: platform.reload });
   connectAnalytics(game, platform.analytics, remote.group);
   game.start();
   onReady(game);

@@ -158,4 +158,6 @@ export interface Platform {
   analytics: IAnalytics;
   audio: IAudio;
   share: IShare;
+  /** 重新加载整个游戏（浏览器里是刷新页面）。别的标签页存过更新的进度时用 */
+  reload?(): void;
 }

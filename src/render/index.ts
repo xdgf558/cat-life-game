@@ -49,6 +49,8 @@ import {
 /** 存档状态：写入失败时界面显示提示条，点击重试 */
 export interface SaveState {
   readonly saveFailed: boolean;
+  /** 别的标签页存过更新的进度：提示条改为提示刷新，点它时 save() 会刷新页面 */
+  readonly staleTab?: boolean;
   save(): boolean;
 }
 
@@ -474,9 +476,9 @@ export class App implements SceneContext {
     return today === note.dayKey ? note.text : null;
   }
 
-  /** 能「存成明信片」：能分享、平台提供了存相册（微信版等隐私条款补好后才打开） */
+  /** 能「存成明信片」：平台提供了存图（浏览器里是下载图片），不要求能分享 */
   get canSavePostcard(): boolean {
-    return this.canShare && typeof this.options.share?.saveToAlbum === 'function';
+    return typeof this.options.share?.saveToAlbum === 'function';
   }
 
   offerAdLater(offer: AdOffer, context: { customer?: string }, delayMs: number): void {
@@ -1107,7 +1109,7 @@ export class App implements SceneContext {
       badge: showBadge ? { x: W / 2 - (album ? 48 : 44), y: img.y + img.h + 10, w: album ? 96 : 88, h: 20 } : null,
       button: buttons === 1 ? { x: W / 2 - 80, y: by, w: 160, h: 44 } : slot(buttons - 1),
       share: this.canShare ? slot(0) : null,
-      save: this.canSavePostcard ? slot(1) : null,
+      save: this.canSavePostcard ? slot(this.canShare ? 1 : 0) : null,
     };
   }
 
@@ -1312,7 +1314,8 @@ export class App implements SceneContext {
     const { ctx } = this.display;
     const r = this.bannerRect();
     fillRound(ctx, r, 12, 'rgba(120, 60, 40, 0.94)');
-    text(ctx, '进度没有保存成功，点这里重试', r.x + r.w / 2, r.y + r.h / 2, { size: 14, color: '#fff8ee' });
+    const label = this.saver.staleTab ? '别的页面存了更新的进度，点这里刷新' : '进度没有保存成功，点这里重试';
+    text(ctx, label, r.x + r.w / 2, r.y + r.h / 2, { size: 14, color: '#fff8ee' });
   }
 
   /* ---------- 新手漏斗 ---------- */

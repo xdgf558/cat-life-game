@@ -5426,6 +5426,20 @@ describe('照片卡：留白日记、拍摄日期与拍立得明信片', () => {
     expect(labels).not.toContain('存成明信片');
     expect(layout().save).toBeNull();
   });
+
+  it('不能分享但能存图（网页版普通网址）：照样显示「存成明信片」，排在左边，点了能存', async () => {
+    const share = new MockShare(false);
+    const { d, labels, layout } = await open('photo_toy_01', share);
+    expect(labels).not.toContain('发给好友');
+    expect(labels).toContain('存成明信片');
+    const L = layout();
+    expect(L.share).toBeNull();
+    expect(L.save).not.toBeNull();
+    expect(L.save!.x).toBeLessThan(L.button.x);
+    d.tapLabel('存成明信片');
+    await flush();
+    expect(share.savedToAlbum.length).toBe(1);
+  });
 });
 
 describe('门边便利贴', () => {
