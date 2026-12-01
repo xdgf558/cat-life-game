@@ -21,13 +21,16 @@ export interface LeaseDeps {
  *
  * - 拿租约：没人持有或已过期时写上自己的编号，等 settleMs 再读一次，还是自己才算拿到
  *   （两个页面同时写时，后写的那个赢，先写的读回来发现不是自己，继续等）；
- * - 持有期间每 renewMs 续一次；页面关闭时 release 让出，别的页面马上能接上；
- * - 每次写档前用 owns() 确认租约还是自己的：后台页面计时器被浏览器放慢、租约过期被别的页面
- *   接走后，这个页面就停止写档，提示刷新，不会再覆盖新进度。
+ * - 持有期间每 renewMs 续一次；页面关闭或进入往返缓存时 release 让出，别的页面马上能接上；
+ * - 每次写档前用 owns() 确认：租约是自己的，或者自己拿到过、而现在没人持有有效租约
+ *   （从往返缓存回来、存储满了没登记上、后台计时器被放慢过期了没人接），就重新登记接着写；
+ *   被别的页面接走了才返回 false，这个页面停止写档、提示刷新，不会覆盖新进度。
+ *   别的页面接走后又关掉的情况，AutoSaver 写前比对存档内容还会再拦一次。
  */
 export class SaveLease {
-  private stopRenew: (() => void) | null = null;
   private acquiring: Promise<void> | null = null;
+  /** acquire 走完了：这个页面是写存档的那一个（除非之后被别的页面接走） */
+  private held = false;
 
   constructor(
     private readonly storage: IStorage,
@@ -40,18 +43,26 @@ export class SaveLease {
     return this.acquiring;
   }
 
-  /** 租约还是不是这个页面的。读不到存储时返回 true：交给 AutoSaver 的写前检查兜底，免得把自己锁死 */
+  /**
+   * 这个页面现在能不能写存档（见类说明）。读不到存储时返回 true：交给 AutoSaver 的写前检查兜底，免得把自己锁死
+   */
   owns(): boolean {
+    let cur: Lease | null;
     try {
-      return this.read()?.id === this.deps.id;
+      cur = this.read();
     } catch {
       return true;
     }
+    if (cur?.id === this.deps.id) return true;
+    if (this.held && (!cur || cur.until <= this.deps.now())) {
+      this.write();
+      return true;
+    }
+    return false;
   }
 
+  /** 页面关闭或进入往返缓存时让出。之后从缓存回来，没人接手的话 owns() 会重新登记 */
   release(): void {
-    this.stopRenew?.();
-    this.stopRenew = null;
     try {
       if (this.read()?.id === this.deps.id) this.storage.remove(SAVE_LEASE_KEY);
     } catch {
@@ -72,9 +83,16 @@ export class SaveLease {
       // 写不进去（存储满了、被禁用）：不再等，直接往下走，写档失败交给 AutoSaver 提示
       if (!this.write()) break;
       await this.deps.sleep(this.opts.settleMs);
-      if (this.owns()) break;
+      let mine: boolean;
+      try {
+        mine = this.read()?.id === this.deps.id;
+      } catch {
+        mine = true; // 读不了存储：不在这里卡住，交给 AutoSaver 处理
+      }
+      if (mine) break;
     }
-    this.stopRenew = this.deps.every(this.opts.renewMs, () => {
+    this.held = true;
+    this.deps.every(this.opts.renewMs, () => {
       if (this.owns()) this.write();
     });
   }

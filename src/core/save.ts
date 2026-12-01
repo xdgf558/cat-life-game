@@ -212,19 +212,24 @@ function cleanOuting(state: GameState): void {
 
 /** 拍摄日期只留有效的时间戳；不在照片列表里的去掉 */
 /**
- * 照片列表：只留字符串、去重。列表本身坏了（不是数组）时不直接清空，
- * 从原来的列表对象和拍摄日期里把认识的照片找回来，按拍摄日期排序
+ * 照片列表：列表里的照片只留字符串、去重，保持原顺序。
+ * 列表完好时以列表为准（不在列表里的日期之后会被 cleanPhotoDates 去掉）；
+ * 列表整个坏了（不是数组）或者其中有坏项（不是字符串）时，说明有照片可能丢在了坏项里，
+ * 从原来的列表对象和拍摄日期里把认识、但不在列表里的照片找回来，按拍摄日期排在后面
  */
 function cleanPhotos(state: GameState, rawPhotos: unknown, rawDates: unknown): void {
-  if (Array.isArray(rawPhotos)) {
-    state.diary.photos = [...new Set(rawPhotos.filter((p): p is string => typeof p === 'string'))];
-    return;
-  }
   const known = (id: unknown): id is string => typeof id === 'string' && !!(photoDef(id) || albumPhoto(id) || festivalPhoto(id));
   const dates = isRecord(rawDates) ? rawDates : {};
-  const found = [...(isRecord(rawPhotos) ? Object.values(rawPhotos) : []), ...Object.keys(dates)].filter(known);
   const time = (id: string) => (typeof dates[id] === 'number' ? (dates[id] as number) : 0);
-  state.diary.photos = [...new Set(found)].sort((a, b) => time(a) - time(b));
+  const listed = Array.isArray(rawPhotos) ? rawPhotos.filter((p): p is string => typeof p === 'string') : [];
+  const kept = new Set(listed);
+  const damaged = !Array.isArray(rawPhotos) || listed.length !== rawPhotos.length;
+  if (!damaged) {
+    state.diary.photos = [...kept];
+    return;
+  }
+  const extra = [...(isRecord(rawPhotos) ? Object.values(rawPhotos) : []), ...Object.keys(dates)].filter((id): id is string => known(id) && !kept.has(id));
+  state.diary.photos = [...kept, ...[...new Set(extra)].sort((a, b) => time(a) - time(b))];
 }
 
 /** 默认是 null 的单个字段：类型不对就恢复成 null（制作目标、家具心愿单、上次摸猫和上次弹广告的时间） */

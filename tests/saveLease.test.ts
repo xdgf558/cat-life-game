@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AutoSaver, SAVE_KEY } from '../src/app/persistence';
 import { DEFAULT_AD_CONFIG, Game, seededRng, serialize } from '../src/core';
 import { MemoryStorage } from '../src/platform/mock';
-import { SaveLease, type LeaseDeps } from '../src/platform/saveLease';
+import { SAVE_LEASE_KEY, SaveLease, type LeaseDeps } from '../src/platform/saveLease';
 import { T0, freshState } from './helpers';
 
 /** 浏览器不支持 Web Locks 时，多个标签页靠 localStorage 租约轮流写存档 */
@@ -80,14 +80,52 @@ describe('写存档租约（Web Locks 的后备）', () => {
     expect(storage.get(SAVE_KEY)).toBe(before);
   });
 
-  it('存储写不进去时不会一直卡在等待', async () => {
+  it('存储满了：不卡在等待；腾出空间后重新登记租约，存档能写进去', async () => {
     const storage = new MemoryStorage();
-    storage.set = () => {
-      throw new Error('full');
+    storage.set(SAVE_KEY, serialize(freshState()));
+    const realSet = storage.set.bind(storage);
+    let full = true;
+    storage.set = (k: string, v: string) => {
+      if (full) throw new Error('full');
+      realSet(k, v);
     };
+    const lease = new SaveLease(storage, deps('a'));
     let done = false;
-    void new SaveLease(storage, deps('a')).acquire(() => {}).then(() => (done = true));
+    void lease.acquire(() => {}).then(() => (done = true));
     await vi.advanceTimersByTimeAsync(10);
     expect(done).toBe(true);
+
+    const game = new Game(freshState(), { now: () => T0, rng: seededRng(1), adConfig: () => DEFAULT_AD_CONFIG });
+    const saver = new AutoSaver(game, storage, undefined, { lastRaw: storage.get(SAVE_KEY), owns: () => lease.owns() });
+    game.tapGenerator('cloth');
+    expect(saver.saveFailed).toBe(true);
+    expect(saver.staleTab).toBe(false);
+
+    full = false; // 玩家腾出了空间，点「重试」
+    expect(saver.save()).toBe(true);
+    expect(storage.get(SAVE_KEY)).toBe(serialize(game.state));
+    expect(storage.get(SAVE_LEASE_KEY)).toContain('"id":"a"');
+  });
+
+  it('进入往返缓存时让出；回来时没人接手就重新登记，接着写', async () => {
+    const storage = new MemoryStorage();
+    const a = new SaveLease(storage, deps('a'));
+    await Promise.all([a.acquire(() => {}), vi.advanceTimersByTimeAsync(1000)]);
+    a.release(); // pagehide（进入往返缓存）
+    expect(storage.get(SAVE_LEASE_KEY)).toBeNull();
+    await vi.advanceTimersByTimeAsync(60_000); // 在缓存里待了一阵
+    expect(a.owns()).toBe(true);
+    expect(storage.get(SAVE_LEASE_KEY)).toContain('"id":"a"');
+  });
+
+  it('在往返缓存里时被别的页面接走：回来后不能写', async () => {
+    const storage = new MemoryStorage();
+    const a = new SaveLease(storage, deps('a'));
+    await Promise.all([a.acquire(() => {}), vi.advanceTimersByTimeAsync(1000)]);
+    a.release();
+    const b = new SaveLease(storage, deps('b'));
+    await Promise.all([b.acquire(() => {}), vi.advanceTimersByTimeAsync(1000)]);
+    expect(a.owns()).toBe(false);
+    expect(b.owns()).toBe(true);
   });
 });

@@ -142,6 +142,12 @@ describe('读档时修复损坏的字段', () => {
     expect(s.diary.photos).toEqual(['photo_toy_02']);
   });
 
+  it('照片列表里有一项坏了：从拍摄日期找回那张照片，日期也保留', () => {
+    const s = load((raw) => { raw.diary.photos = ['photo_toy_02', null]; });
+    expect(s.diary.photos).toEqual(['photo_toy_02', 'photo_toy_01']);
+    expect(Object.keys(s.diary.photoDates).sort()).toEqual(['photo_toy_01', 'photo_toy_02']);
+  });
+
   it('照片列表里混了非字符串和重复：去掉，其余保留原顺序', () => {
     const s = load((raw) => { raw.diary.photos = ['photo_toy_02', 5, null, 'photo_toy_01', 'photo_toy_02']; });
     expect(s.diary.photos).toEqual(['photo_toy_02', 'photo_toy_01']);
