@@ -1,26 +1,49 @@
-# 打工养猫日记 · 网页版
+# 养猫日记本 · 网页版
 
-本仓库独立维护使用原生 HTML、CSS 与 JavaScript 编写的单机生活模拟游戏网页版。原生 iOS 版已迁至 [cat-life-game-ios](https://github.com/xdgf558/cat-life-game-ios)。
+在工作台合成物品、完成街坊的订单赚钱，回家陪小橘长大的养猫游戏。网页版从微信小游戏移植而来，计划部署在 `wwwstationcat.org/games/cat-diary/`。
 
-直接以 `file://` 打开本仓库的 `index.html` 即可游玩，无需后端或构建。网页存档保存在当前浏览器的 `localStorage`，主键为 `catGameSaveV1`；网页版与原生 iOS 分别存档，不会自动同步。拆分仓库不会迁移或修改已有浏览器存档。
+- 总体方案与里程碑：[docs/plans/cat-diary-web-plan.md](docs/plans/cat-diary-web-plan.md)
+- 玩法与数值设计：[docs/design/](docs/design/)
+- 开发约定：[AGENTS.md](AGENTS.md)
 
-## UI 重构
+## 本地开发
 
-- 使用 Broadsheet 报纸式视觉系统，统一桌面与移动端信息层级。
-- 桌面端采用生活、猫咪、猫町和系统四组侧栏；手机端采用五栏底部导航与“更多”页。
-- 首页会按猫咪健康、饱食、清洁、玩家饥饿和打工状态生成“今日头条”，喂食与清洁可直接执行。
-- 操作反馈统一使用单条快报 Toast，不再常驻堆叠通知。
-- 商店接入 20 张压缩商品插画，覆盖全部 25 个商品条目。
-- 保持直接 `file://` 打开、原脚本加载顺序和旧存档兼容。
+需要 Node.js 24 和 Git LFS（原图在 `art/raw/`）。
 
-## 验证
+```bash
+git lfs install && git lfs pull
+npm ci
+npm run dev        # 浏览器预览 http://localhost:8080，改代码自动刷新
+```
 
-安装 Node.js 后，在仓库根目录运行 `npm test`，可检查睡眠入口、Toast 消费、版本导航、动态文案转义与配置阈值等关键 UI 回归。测试不需要安装第三方依赖。
+预览页支持以下调试参数：
+- `?safeTop=47&safeBottom=34`：模拟刘海屏；
+- `?fill=1`：铺满整个窗口；
+- `?festival=christmas`：不管日期，强制开启节日活动；
+- `?packageDelay=3000`：模拟资源分组加载变慢。
 
-## v1.17.0 更新内容
+## 常用命令
 
-- **新增社区模块**
-  - 新增社区成员，玩家小家从社区进入。
-  - 玩家现在可以和社区的npc进行互动。
+| 命令 | 作用 |
+|---|---|
+| `npm run typecheck` | 类型检查 |
+| `npm test` | 单元测试与经济模拟 |
+| `npm run build` | 生成 `build/web/`（图片、音频、代码、页面），可用任意静态服务器打开 |
+| `npm run build:code` | 只打包代码（CI 用） |
 
-- 游戏 UI 界面更新
+## 目录
+
+```text
+src/core       游戏规则（纯逻辑）
+src/app        存档、埋点、广告流程
+src/render     Canvas 画面与交互
+src/platform   浏览器实现（web/）与测试替身（mock/）
+src/entry      浏览器入口
+tests/         vitest 测试
+art/raw        原图（Git LFS）
+audio/         音乐与音效
+web/           页面壳
+scripts/       构建脚本
+```
+
+旧版《打工养猫日记》网页版的代码保留在 tag `legacy-dagong-final`。

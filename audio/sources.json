@@ -1,0 +1,128 @@
+[
+  {
+    "source": "bgm-work.caf",
+    "sourceSHA256": "135618f842fcc28cf740c38b9734497448154452834fe0e6ea0bb7931f2566a5",
+    "output": "bgm-work.m4a",
+    "bytes": 333480
+  },
+  {
+    "source": "bgm-home.caf",
+    "sourceSHA256": "c1b2815be83a8ffb5ec0fc064d1cd17f06375f1833338dd8488d54f30559cec8",
+    "output": "bgm-home.m4a",
+    "bytes": 406566
+  },
+  {
+    "source": "bgm-night.caf",
+    "sourceSHA256": "3142e6d8c983c0142d0153dd7f7379d7143a46e0ba50080127baef1db463c9f5",
+    "output": "bgm-night.m4a",
+    "bytes": 483031
+  },
+  {
+    "source": "bgm-sleep.caf",
+    "sourceSHA256": "5234052cf703ced59c6a9baebaad6f6b149477b98d6105599effe98a41fccb12",
+    "output": "bgm-sleep.m4a",
+    "bytes": 529630
+  },
+  {
+    "source": "bgm-upstairs.caf",
+    "sourceSHA256": "a76ec49a13319f16f108b3a8f4efe90ab0c48ef401283acbacb896801ed774ff",
+    "output": "bgm-upstairs.m4a",
+    "bytes": 1029599
+  },
+  {
+    "source": "bgm-rainy-window.caf",
+    "sourceSHA256": "acb8dac60d9d7816526b6f977a18a7acfd87da96cbc38620329b349cc73d7c9c",
+    "output": "bgm-rainy-window.m4a",
+    "bytes": 1238988
+  },
+  {
+    "source": "bgm-starlit-hearth.caf",
+    "sourceSHA256": "099ec369ea18c12377833637b31c841670906313696798023384b5b9639ce710",
+    "output": "bgm-starlit-hearth.m4a",
+    "bytes": 1398741
+  },
+  {
+    "source": "bgm-garden-afternoon.caf",
+    "sourceSHA256": "045dac2605c3698ee7c05ecb956e7daa4f56fe4599ecce95f6abc485ba8f661d",
+    "output": "bgm-garden-afternoon.m4a",
+    "bytes": 1188301
+  },
+  {
+    "source": "bgm-town.caf",
+    "sourceSHA256": "131195032d1fd046fdc41d4368d1fd090ff9cd51b706ff9688f0e4d5b8542151",
+    "output": "bgm-town.m4a",
+    "bytes": 359144
+  },
+  {
+    "source": "bgm-promenade.caf",
+    "sourceSHA256": "effc7dbebe10135ae12a35be73dd920ffdcfce295d7160795ffca3582f795ed5",
+    "output": "bgm-promenade.m4a",
+    "bytes": 1328561
+  },
+  {
+    "source": "bgm-shop.caf",
+    "sourceSHA256": "9dc2c69b53ddd00880516ee7bf22aae30fb6ffda7992f668809984583ae0c030",
+    "output": "bgm-shop.m4a",
+    "bytes": 304088
+  },
+  {
+    "source": "sfx-tap.caf",
+    "sourceSHA256": "8e55da0461dea31469546483ffe6290eed0631bfe2b1e29cfc4aea40fb216e95",
+    "output": "sfx-tap.wav",
+    "bytes": 7982
+  },
+  {
+    "source": "sfx-place.caf",
+    "sourceSHA256": "68e0e0b95183217fa4f7a82a1df5b87f23a9eac2ca0cd49d244570d58d2b3730",
+    "output": "sfx-place.wav",
+    "bytes": 15480
+  },
+  {
+    "source": "sfx-claim.caf",
+    "sourceSHA256": "ad719d319c859e3f6557c2b3e8ea38a4fb6e75f8a780c2db65ce6a63722a5542",
+    "output": "sfx-claim.wav",
+    "bytes": 43262
+  },
+  {
+    "source": "sfx-coins.caf",
+    "sourceSHA256": "88bd82e351c26ae6ce28f7f28328094bccbe27e0071106f37524f985c3413c21",
+    "output": "sfx-coins.wav",
+    "bytes": 31796
+  },
+  {
+    "source": "sfx-purchase.caf",
+    "sourceSHA256": "ac55129839253ecf566819f1c9e86c518bb64281fc611d5e30a687767cd891c7",
+    "output": "sfx-purchase.wav",
+    "bytes": 28710
+  },
+  {
+    "source": "sfx-feed.caf",
+    "sourceSHA256": "3d38f9ca5e2f8e02b2bb605ebca3707be04ebe00ac948b78d0f87a6802d0c5c5",
+    "output": "sfx-feed.wav",
+    "bytes": 39734
+  },
+  {
+    "source": "cat-happy.caf",
+    "sourceSHA256": "e7504e882c215f7c26db35345003645662845a8af2bd268bc4891e78e0a0704f",
+    "output": "cat-happy.wav",
+    "bytes": 20772
+  },
+  {
+    "source": "cat-purr.caf",
+    "sourceSHA256": "210886c87e58d038078689984bce07c29d36c7eec54eb03d370b3680795f14ae",
+    "output": "cat-purr.wav",
+    "bytes": 97064
+  },
+  {
+    "source": "sfx-pin.caf",
+    "sourceSHA256": "be74b37e6ee5144e19f155b808a3b1354cd495fb9b055ffe31808f78199b1d45",
+    "output": "sfx-pin.wav",
+    "bytes": 15920
+  },
+  {
+    "source": "sfx-level-up.caf",
+    "sourceSHA256": "933d297cf084025f96b9895eed2771098d9e02fc25150fc59ddb836477b878d0",
+    "output": "sfx-level-up.wav",
+    "bytes": 60020
+  }
+]
