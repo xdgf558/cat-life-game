@@ -1,8 +1,21 @@
+# 依赖与构建产物
+node_modules/
+# build 可以是指向本机缓存目录的符号链接，所以不写成 build/（那样只匹配目录）
+/build
+/dist
+temp/
+*.log
+__pycache__/
+
+# 本机目录：旧版 iOS 工程（已迁到 cat-life-game-ios）、临时输出
+native/
+output/
+tmp/
+
+# 系统与编辑器
 .DS_Store
-# Apple IDE and Swift build artifacts, including nested projects.
-xcuserdata/
-*.xcuserstate
-DerivedData/
-.build/
-*.xcresult/
-*.xcarchive/
+.idea/
+.vscode/
+
+# 美术候选稿（只保留定稿进 art/raw）
+art/drafts/

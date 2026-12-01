@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+    <title>养猫日记本 · 浏览器预览</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #3b2e26; overflow: hidden; }
+      body { display: flex; align-items: center; justify-content: center; }
+      canvas { display: block; touch-action: none; }
+    </style>
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+    <script src="game.js"></script>
+    <!-- npm run dev 时改了代码自动刷新 -->
+    <script>
+      if (location.port) new EventSource('/esbuild').addEventListener('change', () => location.reload());
+    </script>
+  </body>
+</html>
